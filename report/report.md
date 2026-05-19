@@ -340,24 +340,30 @@ print(resp.json())  # {"profit_prediction": 2771.54}
 
 | Платформа | Что хостит | Конфиг | Публичный URL |
 |-----------|-----------|--------|---------------|
-| **Render** | FastAPI | [render.yaml](../render.yaml) | `https://<service>.onrender.com` |
-| **Hugging Face Spaces** | Streamlit UI | [deploy/hf-space/](../deploy/hf-space/) | `https://huggingface.co/spaces/<owner>/ad-profit-predictor` |
+| **Render** | FastAPI | [render.yaml](../render.yaml) | <https://ad-profit-api.onrender.com> |
+| **Hugging Face Spaces** | Streamlit UI | [deploy/hf-space/](../deploy/hf-space/) | <https://huggingface.co/spaces/novichihin/ad-profit-predictor> |
 
-**Render — FastAPI backend.** Используется механизм **Blueprint**: в корне репозитория лежит [`render.yaml`](../render.yaml), описывающий веб-сервис (Python 3.10, plan `free`, регион Frankfurt, `buildCommand = pip install -r requirements.txt`, `startCommand = uvicorn src.api.main:app --host 0.0.0.0 --port $PORT`, healthcheck по `/health`). Артефакт модели `models/final_cp2.joblib` (272 КБ) закоммичен в git и подтягивается вместе с кодом. На free-плане сервис засыпает после 15 минут неактивности и стартует за ~30 секунд при первом запросе.
+**Render — FastAPI backend.** Используется механизм **Blueprint**: в корне репозитория лежит [`render.yaml`](../render.yaml), описывающий веб-сервис (Python 3.10 через `PYTHON_VERSION`, plan `free`, регион Frankfurt, `buildCommand = pip install -r requirements.txt`, `startCommand = uvicorn src.api.main:app --host 0.0.0.0 --port $PORT`, healthcheck по `/health`). Артефакт модели `models/final_cp2.joblib` (272 КБ) закоммичен в git и подтягивается вместе с кодом. На free-плане сервис засыпает после 15 минут неактивности и стартует за ~30 секунд при первом запросе.
 
-**Hugging Face Spaces — Streamlit UI.** Space создан как отдельный git-репозиторий с тремя файлами из `deploy/hf-space/` (`app.py`, `requirements.txt`, `README.md` с обязательным YAML frontmatter `sdk: streamlit`). Адрес API передаётся через переменную окружения `API_URL`, которая задаётся в **Settings → Variables**. При нажатии **Predict profit** Streamlit делает `POST {API_URL}/predict` и отображает результат.
+**Hugging Face Spaces — Streamlit UI.** Space создан как отдельный git-репозиторий с тремя файлами из `deploy/hf-space/` (`app.py`, `requirements.txt`, `README.md` с обязательным YAML frontmatter `sdk: streamlit`). Адрес API передаётся через переменную окружения `API_URL`, которая задаётся в **Settings → Variables** (`API_URL = https://ad-profit-api.onrender.com`). При нажатии **«Рассчитать прибыль»** Streamlit делает `POST {API_URL}/predict` и отображает результат.
 
 **CORS.** В FastAPI добавлен `CORSMiddleware` (`allow_origins=["*"]`), чтобы любой публичный фронт (HF Spaces, браузерные fetch, Postman) мог обращаться к API.
+
+**Альтернатива — локальный Docker Compose.** Для записи демо и защиты используется тот же [`docker-compose.yml`](../docker-compose.yml): `docker compose up --build` поднимает сервисы `api` (FastAPI, порт 8000) и `ui` (Streamlit, порт 8501); `ui.depends_on.api.condition = service_healthy` — UI стартует только после успешного healthcheck. Этот вариант не зависит от cold start free-плана.
 
 **Проверка снаружи:**
 
 ```bash
 # health
-curl https://<service>.onrender.com/health
+curl https://ad-profit-api.onrender.com/health
 # → {"status":"ok"}
 
+# model
+curl https://ad-profit-api.onrender.com/model
+# → {"model_name":"GradientBoostingRegressor (exp03_tree_tuned, CP2)", ...}
+
 # predict
-curl -X POST https://<service>.onrender.com/predict \
+curl -X POST https://ad-profit-api.onrender.com/predict \
   -H "Content-Type: application/json" \
   -d @sample_payload.json
 # → {"profit_prediction": 2771.54}
@@ -365,11 +371,27 @@ curl -X POST https://<service>.onrender.com/predict \
 
 ### 7.6 Скриншоты
 
-*(Скриншоты будут добавлены после запуска сервисов: `report/images/api_swagger.png`, `report/images/api_predict_response.png`, `report/images/streamlit_ui.png`, `report/images/hf_space.png`, `report/images/render_dashboard.png`)*
+Ниже — скриншоты работающего деплоя (файлы в `report/images/`).
+
+**Рис. 7.1 — Swagger UI (`/docs`).** Описание эндпоинтов FastAPI: `/health`, `/model`, `/predict`, `/predict_batch`.
+
+![Swagger UI — документация API](images/api_swagger.png)
+
+**Рис. 7.2 — Успешный вызов `POST /predict`.** Код ответа 200, тело: `{"profit_prediction": 2771.54...}` (пример с локального `localhost:8000`; на Render URL тот же контракт).
+
+![Ответ POST /predict в Swagger UI](images/api_predict_response.png)
+
+**Рис. 7.3 — Streamlit UI.** Русскоязычная форма ввода, результат прогноза, график permutation importance (ось X — log10 важности), блок «О модели». Интерфейс совпадает для локального `docker compose` и для [публичного Space на Hugging Face](https://huggingface.co/spaces/novichihin/ad-profit-predictor).
+
+![Streamlit UI — прогноз и важность признаков](images/streamlit_ui.png)
+
+> При необходимости к отчёту можно приложить отдельные скриншоты панели [Render](https://dashboard.render.com) (`render_dashboard.png`) и карточки Space на HF (`hf_space.png`); для оценки CP3 достаточно приведённых трёх иллюстраций.
 
 ### 7.7 Видео-демо
 
-*(Ссылка на видео будет добавлена после записи. Сценарий: запуск `docker compose up` → Swagger /docs → curl /predict → Streamlit UI → публичный URL HF Space → curl на Render-сервис.)*
+Видео-демо работы деплоя: [Google Drive — Новичихин БИВ 232 ИИ проект.mov](https://drive.google.com/file/d/1ljQVMrp6_H0Wvo_GEHQv0JZ2O4RjCnwQ/view?usp=drive_link).
+
+В видео показан основной сценарий CP3: проверка FastAPI через Swagger (`/docs`, `/health`, `POST /predict`), получение ответа `profit_prediction`, работа Streamlit UI с формой ввода, визуализацией permutation importance и результатом прогноза, а также публичный вариант запуска через Render + Hugging Face Spaces.
 
 ### 7.8 Известные ограничения
 

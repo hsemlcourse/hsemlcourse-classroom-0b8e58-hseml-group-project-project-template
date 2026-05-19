@@ -36,6 +36,7 @@ pydantic==2.11.3
 requests==2.32.3
 httpx==0.28.1
 streamlit==1.44.1
+altair==5.5.0
 
 # Utilities
 # joblib==1.5.3 — соответствует версии, которой сохранён артефакт модели.

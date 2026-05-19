@@ -10,7 +10,7 @@
    - **Select SDK** — **Streamlit**.
    - **Hardware** — CPU basic (free).
    - **Visibility** — Public.
-3. Нажми **Create Space**. Получишь пустой репо вида `https://huggingface.co/spaces/<owner>/ad-profit-predictor`.
+3. Нажми **Create Space**. В нашем случае публичный Space создан по адресу: <https://huggingface.co/spaces/novichihin/ad-profit-predictor>.
 
 ## 2. Загрузить файлы
 
@@ -25,7 +25,7 @@
 Альтернатива — через git:
 
 ```bash
-git clone https://huggingface.co/spaces/<owner>/ad-profit-predictor
+git clone https://huggingface.co/spaces/novichihin/ad-profit-predictor
 cd ad-profit-predictor
 cp /path/to/repo/deploy/hf-space/{app.py,requirements.txt,README.md} .
 git add -A
@@ -39,11 +39,14 @@ git push
 
 1. Открой Space → **Settings → Variables and secrets** → **New variable**.
 2. **Name** — `API_URL`.
-3. **Value** — `https://<твой-render-сервис>.onrender.com` (без слэша на конце).
+3. **Value** — `https://ad-profit-api.onrender.com` (без слэша на конце; либо твой собственный URL Render-сервиса).
 4. Сохрани. Space автоматически перезапустится с новым окружением.
 
-Если не задать — UI обратится по дефолту к `https://ad-profit-api.onrender.com` (плейсхолдер, заменишь на свой).
+Если не задать — UI обратится по дефолту к `https://ad-profit-api.onrender.com` (наш публичный сервис).
 
 ## 4. Проверить
 
-Откройте `https://huggingface.co/spaces/<owner>/ad-profit-predictor` — должна появиться форма. Заполнить и нажать **Predict profit**. Первый запрос займёт ~30 секунд (cold start Render). Дальше — мгновенно.
+Открой публичный URL — должна появиться форма на русском. Заполни и нажми **«Рассчитать прибыль»**.
+
+- **Текущий публичный Space:** <https://huggingface.co/spaces/novichihin/ad-profit-predictor>
+- Первый запрос займёт ~30 секунд (cold start Render). Дальше — мгновенно.

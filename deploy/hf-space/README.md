@@ -10,12 +10,13 @@ pinned: false
 license: mit
 ---
 
-# Ad Campaign Profit Predictor — Streamlit UI
+# Прогноз прибыли рекламной кампании — Streamlit UI
 
 Frontend для модели предсказания прибыли digital-рекламной кампании.
 
-- **Бэкенд (FastAPI):** Render, public URL задаётся через переменную окружения `API_URL` в Space → Settings → Variables.
-- **Backend by default:** `https://ad-profit-api.onrender.com`
-- **Source repo:** <https://github.com/hsemlcourse/hseml-group-project-novichihin>
+- **Public Space:** <https://huggingface.co/spaces/novichihin/ad-profit-predictor>
+- **Backend (FastAPI на Render):** <https://ad-profit-api.onrender.com>
+  - URL задаётся через переменную окружения `API_URL` в Space → Settings → Variables.
+- **Source repo:** <https://github.com/hsemlcourse/hseml-group-project-novichihin-1>
 
-Если API в сонном состоянии (Render free tier), первый запрос занимает ~30 секунд (cold start).
+> Если API в сонном состоянии (Render free tier), первый запрос занимает ~30 секунд (cold start) — UI показывает спиннер «Пробуждаем API…».

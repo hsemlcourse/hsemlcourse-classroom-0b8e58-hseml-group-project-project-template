@@ -221,33 +221,52 @@ print(resp.json()["profit_prediction"])
 
 ## Публичный деплой
 
-Помимо локального `docker compose`, проект задеплоен на двух бесплатных платформах. Они независимы — Streamlit (HF) обращается к FastAPI (Render) через публичный HTTPS, между ними настроен CORS.
+Проект задеплоен на двух бесплатных платформах. Сервисы независимы — Streamlit (HF) обращается к FastAPI (Render) через публичный HTTPS, между ними настроен CORS.
 
 | Платформа | Что хостит | Файл-конфиг | Публичный URL |
 |-----------|-----------|-------------|---------------|
-| **Render** | FastAPI (`/health`, `/model`, `/predict`, `/predict_batch`) | [render.yaml](render.yaml) | `https://<service>.onrender.com` |
-| **Hugging Face Spaces** | Streamlit UI | [deploy/hf-space/](deploy/hf-space/) | `https://huggingface.co/spaces/<owner>/ad-profit-predictor` |
+| **Render** | FastAPI (`/health`, `/model`, `/predict`, `/predict_batch`) | [render.yaml](render.yaml) | <https://ad-profit-api.onrender.com> |
+| **Hugging Face Spaces** | Streamlit UI | [deploy/hf-space/](deploy/hf-space/) | <https://huggingface.co/spaces/novichihin/ad-profit-predictor> |
+
+**Быстрая проверка снаружи:**
+
+```bash
+curl https://ad-profit-api.onrender.com/health
+# → {"status":"ok"}
+
+curl https://ad-profit-api.onrender.com/model
+# → {"model_name":"GradientBoostingRegressor (exp03_tree_tuned, CP2)", ...}
+```
+
+> На free-плане Render сервис засыпает после 15 минут неактивности — первый запрос «будит» инстанс ~30 секунд. Streamlit-UI это учитывает и показывает спиннер.
 
 ### Render (FastAPI)
 
 1. Запушить ветку `cp3` в GitHub.
 2. <https://dashboard.render.com> → **New → Blueprint** → подключить репозиторий.
-3. Render найдёт [render.yaml](render.yaml) и развернёт сервис `ad-profit-api`.
-4. Healthcheck по пути `/health`. Free plan: 512 MB RAM, засыпает после 15 мин неактивности, cold start ~30 с.
-5. Проверка:
-   ```bash
-   curl https://<service>.onrender.com/health
-   curl -X POST https://<service>.onrender.com/predict -H "Content-Type: application/json" -d '{...}'
-   ```
+3. Render найдёт [render.yaml](render.yaml) и развернёт сервис `ad-profit-api`. Healthcheck — `/health`, регион Frankfurt, plan `free`, версия Python и переменные среды заданы через `envVars`.
+4. Артефакт `models/final_cp2.joblib` (272 КБ) закоммичен в git и подтягивается вместе с кодом.
 
 ### Hugging Face Spaces (Streamlit)
 
 Полная инструкция: [deploy/hf-space/DEPLOY.md](deploy/hf-space/DEPLOY.md). Кратко:
 
 1. <https://huggingface.co/new-space> → SDK **Streamlit** → создать.
-2. Загрузить `deploy/hf-space/{app.py, requirements.txt, README.md}` в репозиторий Space.
-3. В **Settings → Variables** задать `API_URL = https://<service>.onrender.com`.
-4. Открыть `https://huggingface.co/spaces/<owner>/ad-profit-predictor`.
+2. Загрузить в репозиторий Space три файла из `deploy/hf-space/` (`app.py`, `requirements.txt`, `README.md` с YAML frontmatter `sdk: streamlit`).
+3. В **Settings → Variables** задать `API_URL = https://ad-profit-api.onrender.com` (адрес FastAPI на Render).
+4. Открыть <https://huggingface.co/spaces/novichihin/ad-profit-predictor>.
+
+### Альтернатива — локальный запуск через Docker Compose
+
+Если не хочется зависеть от free-плана Render и нужно показать всё «у себя на машине» (например, для записи демо или защиты), один `docker compose up` поднимает оба сервиса локально:
+
+```bash
+docker compose up --build
+# FastAPI Swagger:  http://localhost:8000/docs
+# Streamlit UI:     http://localhost:8501
+```
+
+Конфигурация в [`docker-compose.yml`](docker-compose.yml): сервис `api` (uvicorn + healthcheck на `/health`) и сервис `ui` (Streamlit), `ui.depends_on.api.condition = service_healthy` — UI стартует только после успешного healthcheck API. Подробнее — раздел [Docker](#docker) и [Деплой (CP3)](#деплой-cp3).
 
 ## Данные
 
@@ -296,4 +315,4 @@ RandomForest уверенно лидирует среди моделей CP1.
 
 ## Отчёт
 
-Финальный отчёт: [`report/report.md`](report/report.md).
+Финальный отчёт: [`report/report.md`](report/report.md). Скриншоты деплоя (CP3) лежат в [`report/images/`](report/images/) (`api_swagger.png`, `api_predict_response.png`, `streamlit_ui.png`) и встроены в раздел 7.6 отчёта. После правок Markdown пересоберите PDF при необходимости: `pandoc report/report.md -o report/report.pdf`.

@@ -1,3 +1,7 @@
-streamlit==1.44.1
-requests==2.32.3
-pandas==2.2.2
+# Streamlit UI dependencies for the Hugging Face Space.
+# Версии — диапазоны (а не точные пины), чтобы pip на образе HF (Python 3.13)
+# забирал готовые wheels и не собирал pandas/altair из исходников десятки минут.
+streamlit>=1.44,<2.0
+requests>=2.31,<3.0
+pandas>=2.2.3,<3.0
+altair>=5.0,<6.0

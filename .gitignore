@@ -72,6 +72,8 @@ reports/figures/*.svg
 reports/figures/*.pdf
 !reports/figures/.gitkeep
 # ablation_table.csv must be committed — do NOT add it here
+report/*.mov
+report/*.mp4
 
 # =============================================================================
 # OS

@@ -1,28 +1,109 @@
-"""Streamlit UI for the Ad Campaign Profit Predictor (Hugging Face Space).
+"""Streamlit UI для прогноза прибыли рекламной кампании (Hugging Face Space).
 
-Entry point for the public Hugging Face Space.  Mirrors ``src/ui/app.py`` from the
-parent project; the only difference is that ``API_URL`` defaults to the public
-Render-hosted FastAPI instead of localhost.
+Точка входа публичного Hugging Face Space. Зеркалит ``src/ui/app.py`` из основного
+репозитория; отличие — ``API_URL`` по умолчанию указывает на публичный FastAPI на Render.
 
-Configure via Space → Settings → Variables:
-    API_URL = https://ad-profit-api-<random>.onrender.com
+Настройка в Space → Settings → Variables:
+    API_URL = https://ad-profit-api.onrender.com
 """
 
 from __future__ import annotations
 
 import os
 
+import altair as alt
+import numpy as np
 import pandas as pd
 import requests
 import streamlit as st
 
 API_URL = os.getenv("API_URL", "https://ad-profit-api.onrender.com")
 
-st.set_page_config(page_title="Ad Campaign Profit Predictor", layout="wide")
-st.title("Ad Campaign Profit Predictor")
+PLATFORM_OPTS = ["Facebook", "Google", "TikTok", "Instagram", "LinkedIn", "Twitter"]
+AD_PLACEMENT_OPTS = ["Feed", "Search", "Stories", "Sidebar", "Banner"]
+DEVICE_OPTS = ["Mobile", "Desktop", "Tablet"]
+OS_OPTS = ["Android", "iOS", "Windows", "macOS"]
+OBJECTIVE_OPTS = ["Lead Generation", "Engagement", "Conversion", "Brand Awareness"]
+INDUSTRY_OPTS = ["E-commerce", "Finance", "Gaming", "Healthcare", "Technology", "Education"]
+BUDGET_OPTS = ["Low", "Medium", "High"]
+FORMAT_OPTS = ["Text", "Image", "Video", "Carousel"]
+SIZE_OPTS = ["728x90", "320x50", "300x250", "160x600", "970x250"]
+COPY_LEN_OPTS = ["Short", "Medium", "Long"]
+EMOTION_OPTS = ["Curiosity", "Neutral", "Excitement", "Urgency", "Trust"]
+AGE_OPTS = ["18-24", "25-34", "35-44", "45-54", "55-64", "65+"]
+GENDER_OPTS = ["Male", "Female", "All"]
+INTEREST_OPTS = ["Shoppers", "Business Professionals", "Tech Enthusiasts", "Gamers"]
+INCOME_OPTS = ["<$50K", "$50K-$100K", ">$100K"]
+INTENT_OPTS = ["Low", "Medium", "High"]
+DOW_OPTS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+# Подписи на русском для select-полей; в API уходит исходное английское значение
+# (модель училась на тех же английских строках из датасета).
+RU_LABELS: dict[str, dict[str, str]] = {
+    "objective": {
+        "Lead Generation": "Привлечение лидов",
+        "Engagement": "Вовлечение",
+        "Conversion": "Конверсия",
+        "Brand Awareness": "Узнаваемость бренда",
+    },
+    "industry": {
+        "E-commerce": "E-commerce",
+        "Finance": "Финансы",
+        "Gaming": "Гейминг",
+        "Healthcare": "Здравоохранение",
+        "Technology": "Технологии",
+        "Education": "Образование",
+    },
+    "budget": {"Low": "Низкий", "Medium": "Средний", "High": "Высокий"},
+    "format": {"Text": "Текст", "Image": "Картинка", "Video": "Видео", "Carousel": "Карусель"},
+    "copy_len": {"Short": "Короткий", "Medium": "Средний", "Long": "Длинный"},
+    "emotion": {
+        "Curiosity": "Любопытство",
+        "Neutral": "Нейтральная",
+        "Excitement": "Восторг",
+        "Urgency": "Срочность",
+        "Trust": "Доверие",
+    },
+    "gender": {"Male": "Мужской", "Female": "Женский", "All": "Все"},
+    "interest": {
+        "Shoppers": "Покупатели",
+        "Business Professionals": "Бизнес-аудитория",
+        "Tech Enthusiasts": "Технологии",
+        "Gamers": "Геймеры",
+    },
+    "income": {"<$50K": "< $50K", "$50K-$100K": "$50K-$100K", ">$100K": "> $100K"},
+    "intent": {"Low": "Низкое", "Medium": "Среднее", "High": "Высокое"},
+    "device": {"Mobile": "Mobile", "Desktop": "Desktop", "Tablet": "Tablet"},
+    "placement": {
+        "Feed": "Лента",
+        "Search": "Поиск",
+        "Stories": "Stories",
+        "Sidebar": "Боковая панель",
+        "Banner": "Баннер",
+    },
+    "dow": {
+        "Monday": "Понедельник",
+        "Tuesday": "Вторник",
+        "Wednesday": "Среда",
+        "Thursday": "Четверг",
+        "Friday": "Пятница",
+        "Saturday": "Суббота",
+        "Sunday": "Воскресенье",
+    },
+    "age": {a: a for a in AGE_OPTS},
+}
+
+
+def ru(group: str):
+    mapping = RU_LABELS.get(group, {})
+    return lambda v: mapping.get(v, v)
+
+
+st.set_page_config(page_title="Прогноз прибыли рекламной кампании", layout="wide")
+st.title("Прогноз прибыли рекламной кампании")
 st.markdown(
     "Предскажите прибыль рекламной кампании по параметрам таргетинга, креатива и аукциона. "
-    f"Backend: `{API_URL}`"
+    f"Бэкенд: `{API_URL}`"
 )
 
 col_left, col_right = st.columns([2, 1])
@@ -34,64 +115,56 @@ with col_left:
 
     with c1:
         st.markdown("**Канал и размещение**")
-        platform = st.selectbox("Platform", ["Facebook", "Google", "TikTok", "Instagram", "LinkedIn", "Twitter"])
-        ad_placement = st.selectbox("Ad placement", ["Feed", "Search", "Stories", "Sidebar", "Banner"])
-        device_type = st.selectbox("Device type", ["Mobile", "Desktop", "Tablet"])
-        operating_system = st.selectbox("OS", ["Android", "iOS", "Windows", "macOS"])
-        campaign_objective = st.selectbox(
-            "Objective", ["Lead Generation", "Engagement", "Conversion", "Brand Awareness"]
-        )
-        industry_vertical = st.selectbox(
-            "Industry", ["E-commerce", "Finance", "Gaming", "Healthcare", "Technology", "Education"]
-        )
-        budget_tier = st.selectbox("Budget tier", ["Low", "Medium", "High"])
+        platform = st.selectbox("Платформа", PLATFORM_OPTS)
+        ad_placement = st.selectbox("Размещение", AD_PLACEMENT_OPTS, format_func=ru("placement"))
+        device_type = st.selectbox("Тип устройства", DEVICE_OPTS, format_func=ru("device"))
+        operating_system = st.selectbox("ОС", OS_OPTS)
+        campaign_objective = st.selectbox("Цель кампании", OBJECTIVE_OPTS, format_func=ru("objective"))
+        industry_vertical = st.selectbox("Индустрия", INDUSTRY_OPTS, format_func=ru("industry"))
+        budget_tier = st.selectbox("Бюджет", BUDGET_OPTS, format_func=ru("budget"))
 
     with c2:
         st.markdown("**Креатив**")
-        creative_format = st.selectbox("Format", ["Text", "Image", "Video", "Carousel"])
-        creative_size = st.selectbox("Size", ["728x90", "320x50", "300x250", "160x600", "970x250"])
-        ad_copy_length = st.selectbox("Copy length", ["Short", "Medium", "Long"])
-        creative_emotion = st.selectbox("Emotion", ["Curiosity", "Neutral", "Excitement", "Urgency", "Trust"])
-        has_call_to_action = st.checkbox("Has CTA", value=True)
-        creative_age_days = st.number_input("Creative age (days)", min_value=0, max_value=1000, value=30)
+        creative_format = st.selectbox("Формат", FORMAT_OPTS, format_func=ru("format"))
+        creative_size = st.selectbox("Размер", SIZE_OPTS)
+        ad_copy_length = st.selectbox("Длина текста", COPY_LEN_OPTS, format_func=ru("copy_len"))
+        creative_emotion = st.selectbox("Эмоция", EMOTION_OPTS, format_func=ru("emotion"))
+        has_call_to_action = st.checkbox("Есть призыв к действию (CTA)", value=True)
+        creative_age_days = st.number_input("Возраст креатива (дни)", min_value=0, max_value=1000, value=30)
 
     with c3:
         st.markdown("**Аудитория**")
-        target_audience_age = st.selectbox("Age group", ["18-24", "25-34", "35-44", "45-54", "55-64", "65+"])
-        target_audience_gender = st.selectbox("Gender", ["Male", "Female", "All"])
-        audience_interest_category = st.selectbox(
-            "Interest", ["Shoppers", "Business Professionals", "Tech Enthusiasts", "Gamers"]
-        )
-        income_bracket = st.selectbox("Income", ["<$50K", "$50K-$100K", ">$100K"])
-        purchase_intent_score = st.selectbox("Purchase intent", ["Low", "Medium", "High"])
-        retargeting_flag = st.checkbox("Retargeting", value=False)
+        target_audience_age = st.selectbox("Возрастная группа", AGE_OPTS)
+        target_audience_gender = st.selectbox("Пол", GENDER_OPTS, format_func=ru("gender"))
+        audience_interest_category = st.selectbox("Интересы", INTEREST_OPTS, format_func=ru("interest"))
+        income_bracket = st.selectbox("Доход", INCOME_OPTS, format_func=ru("income"))
+        purchase_intent_score = st.selectbox("Намерение к покупке", INTENT_OPTS, format_func=ru("intent"))
+        retargeting_flag = st.checkbox("Ретаргетинг", value=False)
 
     st.markdown("---")
     c4, c5 = st.columns(2)
 
     with c4:
         st.markdown("**Время и сезонность**")
-        start_date = st.date_input("Start date")
-        day_of_week = st.selectbox(
-            "Day of week", ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-        )
-        quarter = st.number_input("Quarter", min_value=1, max_value=4, value=2)
-        hour_of_day = st.number_input("Hour of day", min_value=0, max_value=23, value=14)
-        campaign_day = st.number_input("Campaign day", min_value=1, max_value=365, value=10)
+        start_date = st.date_input("Дата старта")
+        day_of_week = st.selectbox("День недели", DOW_OPTS, format_func=ru("dow"))
+        quarter = st.number_input("Квартал", min_value=1, max_value=4, value=2)
+        hour_of_day = st.number_input("Час дня", min_value=0, max_value=23, value=14)
+        campaign_day = st.number_input("День кампании", min_value=1, max_value=365, value=10)
 
     with c5:
         st.markdown("**Метрики трафика**")
         quality_score = st.number_input("Quality score", min_value=1, max_value=10, value=7)
-        impressions = st.number_input("Impressions", min_value=0, value=50000)
-        clicks = st.number_input("Clicks", min_value=0, value=500)
-        conversions = st.number_input("Conversions", min_value=0, value=20)
+        impressions = st.number_input("Показы", min_value=0, value=50000)
+        clicks = st.number_input("Клики", min_value=0, value=500)
+        conversions = st.number_input("Конверсии", min_value=0, value=20)
         bounce_rate = st.number_input("Bounce rate (%)", min_value=0.0, max_value=100.0, value=45.0)
-        avg_session_duration_seconds = st.number_input("Avg session duration (s)", min_value=0.0, value=120.0)
-        pages_per_session = st.number_input("Pages per session", min_value=0.0, value=3.5)
+        avg_session_duration_seconds = st.number_input("Ср. длительность сессии (сек)", min_value=0.0, value=120.0)
+        pages_per_session = st.number_input("Страниц за сессию", min_value=0.0, value=3.5)
         ctr = st.number_input("CTR (%)", min_value=0.0, value=1.0)
         conversion_rate = st.number_input("Conversion rate (%)", min_value=0.0, value=4.0)
 
-    predict_clicked = st.button("Predict profit", type="primary", use_container_width=True)
+    predict_clicked = st.button("Рассчитать прибыль", type="primary", use_container_width=True)
 
 with col_right:
     st.subheader("Результат")
@@ -134,21 +207,20 @@ with col_right:
         }
 
         try:
-            with st.spinner("Wake up the API (Render free tier cold start ~30 s)…"):
+            with st.spinner("Пробуждаем API (free tier Render: cold start ~30 сек)…"):
                 resp = requests.post(f"{API_URL}/predict", json=payload, timeout=60)
             resp.raise_for_status()
             result = resp.json()
             profit = result["profit_prediction"]
 
             if profit >= 0:
-                st.success(f"Predicted profit: **${profit:,.2f}**")
+                st.success(f"Прогноз прибыли: **${profit:,.2f}**")
             else:
-                st.error(f"Predicted profit: **${profit:,.2f}** (убыточная кампания)")
+                st.error(f"Прогноз прибыли: **${profit:,.2f}** (убыточная кампания)")
         except requests.ConnectionError:
             st.error(
-                f"Не удалось подключиться к API. Backend: {API_URL}. "
-                "На бесплатном плане Render сервис засыпает после 15 минут — "
-                "первое обращение может занять ~30 секунд."
+                f"Не удалось подключиться к API ({API_URL}). На бесплатном плане Render сервис "
+                "засыпает после 15 минут — первый запрос может занять ~30 секунд."
             )
         except requests.Timeout:
             st.error("API не ответил за 60 секунд (вероятно, cold start). Попробуйте ещё раз.")
@@ -159,22 +231,41 @@ with col_right:
 
     st.markdown("---")
     st.subheader("Важность признаков (Permutation Importance)")
-    st.caption("Топ-10 признаков по росту RMSE при перемешивании (на val-выборке)")
+    st.caption("Топ-10 признаков по росту RMSE при перемешивании на val-выборке (CP2). По оси X — log10(importance): разрыв между лидером и остальными ~100–300×, оригинальные значения видны во всплывающей подсказке.")
 
     importance_data = {
         "Признак": [
             "conversions", "industry_vertical", "income_bracket",
-            "creative_age_days", "clicks", "avg_session_duration",
+            "creative_age_days", "clicks", "avg_session_duration_seconds",
             "campaign_objective", "hour_of_day", "CTR", "creative_emotion",
         ],
-        "Importance (mean RMSE increase)": [
+        "Importance": [
             76500.0, 7514.0, 4785.9,
             661.4, 542.6, 296.2,
             289.2, 277.1, 231.5, 226.0,
         ],
     }
     df_imp = pd.DataFrame(importance_data)
-    st.bar_chart(df_imp.set_index("Признак"))
+    df_imp["log_importance"] = np.log10(df_imp["Importance"])
+
+    chart = (
+        alt.Chart(df_imp)
+        .mark_bar(color="#4C78A8")
+        .encode(
+            x=alt.X(
+                "log_importance:Q",
+                title="log10(рост RMSE при перемешивании)",
+                axis=alt.Axis(format=".1f"),
+            ),
+            y=alt.Y("Признак:N", sort="-x", title=None),
+            tooltip=[
+                alt.Tooltip("Признак:N", title="Признак"),
+                alt.Tooltip("Importance:Q", format=",.1f", title="Importance"),
+            ],
+        )
+        .properties(height=320)
+    )
+    st.altair_chart(chart, use_container_width=True)
 
     st.markdown("---")
     st.subheader("О модели")
