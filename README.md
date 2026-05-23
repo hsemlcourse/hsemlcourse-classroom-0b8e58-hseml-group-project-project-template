@@ -1,8 +1,9 @@
-# ML Project — [Название проекта]
+[![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/kOqwghv0)
+# ML Project — Определение фейковых новостей
 
-**Студент:** [ФИО / Student ID]
+**Студент:** Толмачев Макcим Сергеевич
 
-**Группа:** [Группа]
+**Группа:** БИВ238
 
 
 ## Оглавление
@@ -19,17 +20,42 @@
 
 <!-- Кратко опишите задачу: что предсказываем, какой датасет, метрика качества -->
 
-**Задача:** [Классификация / Регрессия / Кластеризация / ...]
+**Задача:** Бинарная классификация
 
-**Датасет:** [Название и источник датасета]
+**Датасет:** [[fake-and-real-news-dataset\]](https://www.kaggle.com/datasets/clmentbisaillon/fake-and-real-news-dataset)
 
-**Целевая метрика:** [Accuracy / F1 / RMSE / ...]
+Данные были найдены на платформе Kaggle.
+
+Преимущества:
+- готовая разметка fake/real
+- достаточный объем данных
+- актуальность
+
+**Датасет после объединения и предобработки:**
+
+- Размер: ~44,000 записей
+- Признаки:
+  - title — заголовок новости
+  - text — основной текст новости
+  - subject — тема новости (не используется в модели)
+  - date — дата публикации (не используется в модели)
+  - target — целевая переменная:
+    - 0 — real news
+    - 1 — fake news
+
+**Целевые метрики:** 
+- Accuracy
+- F1-score (учитывает баланс precision/recall)
+- ROC-AUC (оценка разделимости классов)
+
+F1 выбрана как основная метрика, так как задача классификации может быть чувствительна к ошибкам обоих классов.
 
 
 ## Структура репозитория
-Опишите структуру проекта, сохранив при этом верхнеуровневые папки. Можно добавить новые при необходимости.
 ```
 .
+├── api                         # Скрипт fast api
+├── bot                         # Скрипт tg-бота
 ├── data
 │   ├── processed               # Очищенные и обработанные данные
 │   └── raw                     # Исходные файлы
@@ -48,6 +74,8 @@
 ├── tests
 │   └── test.py                 # Тесты пайплайна
 ├── requirements.txt
+├── .dockerignore               # Докер
+├── Dockerfile
 └── README.md
 ```
 
@@ -66,20 +94,75 @@ source .venv/bin/activate   # Linux/macOS
 
 # 3. Установить зависимости
 pip install -r requirements.txt
+
+# 4. Запустить Fast Api
+uvicorn api.main:app --reload
+
+# 5. Запустить бота (предварительно вставить токен в bot.py)
+python bot/bot.py
+```
+
+Создание Docker-контейнера (деплой на сервер)
+```
+cd <repo-name>
+
+docker build -t fake-news-detector .
+# запуск
+docker run -it fake-news-detector
 ```
 
 ## Данные
-- `data/raw/` — исходные файлы
-- `data/processed/` — предобработанные данные
+- `data/raw/` — исходные файлы (скрыты)
+- `data/processed/` — предобработанные данные (скрыты)
 
 
 ## Результаты
-Здесь коротко выпишите результаты.
-| Модель | [Метрика 1] | [Метрика 2] | Примечание |
-|--------|-------------|-------------|------------|
-| Baseline | — | — | |
-| Лучшая модель | — | — | |
 
+```
+                model  accuracy  f1_score
+2           LinearSVC  0.981006  0.981444
+0  LogisticRegression  0.968686  0.969254
+3        RandomForest  0.965349  0.966157
+4             XGBoost  0.951489  0.952333
+1       MultinomialNB  0.931211  0.932899
+
+
+Fitting 3 folds for each of 9 candidates, totalling 27 fits
+
+Лучшая модель:
+{'model': LinearSVC(random_state=42), 'model__C': 1}
+Accuracy: 0.981006160164271
+F1: 0.981444332998997
+Training: LogisticRegression
+Training: MultinomialNB
+Training: LinearSVC
+Training: RandomForest
+Training: XGBoost
+         stage               model  \
+2     baseline           LinearSVC   
+0     baseline  LogisticRegression   
+3     baseline        RandomForest   
+4     baseline             XGBoost   
+5  grid_search           LinearSVC   
+1     baseline       MultinomialNB   
+
+                                              params           features  \
+2  {'C': 1.0, 'class_weight': None, 'dual': 'auto...  TF-IDF (1,2), 30k   
+0  {'C': 1.0, 'class_weight': None, 'dual': False...  TF-IDF (1,2), 30k   
+3  {'bootstrap': True, 'ccp_alpha': 0.0, 'class_w...  TF-IDF (1,2), 30k   
+4  {'objective': 'binary:logistic', 'base_score':...  TF-IDF (1,2), 30k   
+5  {'model': LinearSVC(random_state=42), 'model__...  TF-IDF (1,2), 30k   
+1  {'alpha': 1.0, 'class_prior': None, 'fit_prior...  TF-IDF (1,2), 30k
+ 
+
+   accuracy  f1_score                 comment  
+2    0.9810    0.9814             без тюнинга  
+0    0.9687    0.9693             без тюнинга  
+3    0.9653    0.9662             без тюнинга  
+4    0.9515    0.9523             без тюнинга  
+5    0.9515    0.9523  подбор гиперпараметров  
+1    0.9312    0.9329             без тюнинга  
+ ``` 
 
 ## Отчёт
 
